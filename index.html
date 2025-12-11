@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grandmaster's Arena - 3D Chess</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Fonts - Distinctive typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Raleway:wght@300;400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Three.js Canvas Container -->
+    <div id="canvas-container"></div>
+    
+    <!-- Game UI Overlay -->
+    <div id="ui-overlay">
+        <!-- Header with Game Title -->
+        <header class="game-header">
+            <h1 class="game-title">
+                <span class="title-crown">♔</span>
+                <span data-i18n="gameTitle">Grandmaster's Arena</span>
+                <span class="title-crown">♚</span>
+            </h1>
+        </header>
+        
+        <!-- Player Info Panels -->
+        <div class="player-panel player-white">
+            <div class="player-avatar">♔</div>
+            <div class="player-info">
+                <span class="player-name" data-i18n="white">White</span>
+                <span class="player-status" id="white-status" data-i18n="yourTurn">Your Turn</span>
+            </div>
+            <div class="captured-pieces" id="white-captured"></div>
+        </div>
+        
+        <div class="player-panel player-black">
+            <div class="player-avatar">♚</div>
+            <div class="player-info">
+                <span class="player-name" data-i18n="black">Black</span>
+                <span class="player-status" id="black-status" data-i18n="waiting">Waiting</span>
+            </div>
+            <div class="captured-pieces" id="black-captured"></div>
+        </div>
+        
+        <!-- Game Status Display -->
+        <div class="status-display" id="game-status">
+            <div class="status-text" data-i18n="whiteToMove">White to move</div>
+        </div>
+        
+        <!-- AI Thinking Indicator -->
+        <div class="ai-thinking-indicator" id="ai-thinking">
+            <div class="spinner"></div>
+            <span data-i18n="aiThinking">AI Thinking...</span>
+        </div>
+        
+        <!-- Move History Panel -->
+        <div class="move-history-panel">
+            <h3 class="panel-title" data-i18n="moveHistory">Move History</h3>
+            <div class="move-list" id="move-list"></div>
+        </div>
+        
+        <!-- Control Buttons -->
+        <div class="control-panel">
+            <button class="control-btn" id="btn-lang" title="Language">
+                <span class="btn-icon" id="lang-icon">🇺🇸</span>
+                <span class="btn-text" id="lang-text">EN</span>
+            </button>
+            <button class="control-btn" id="btn-ai" title="AI Mode">
+                <span class="btn-icon" id="ai-icon"></span>
+                <span class="btn-text" data-i18n="vsAI">vs AI</span>
+            </button>
+            <button class="control-btn" id="btn-new-game" title="New Game">
+                <span class="btn-icon">↻</span>
+                <span class="btn-text" data-i18n="newGame">New Game</span>
+            </button>
+            <button class="control-btn" id="btn-undo" title="Undo Move">
+                <span class="btn-icon">↩</span>
+                <span class="btn-text" data-i18n="undo">Undo</span>
+            </button>
+            <button class="control-btn" id="btn-flip" title="Flip Board">
+                <span class="btn-icon">⇅</span>
+                <span class="btn-text" data-i18n="flip">Flip</span>
+            </button>
+            <button class="control-btn" id="btn-sound" title="Toggle Sound">
+                <span class="btn-icon" id="sound-icon">🔊</span>
+                <span class="btn-text" data-i18n="sound">Sound</span>
+            </button>
+        </div>
+        
+        <!-- AI Settings Dialog -->
+        <div class="ai-dialog" id="ai-dialog">
+            <div class="ai-dialog-content">
+                <h3 data-i18n="aiSettings">AI Settings</h3>
+                
+                <div class="ai-option">
+                    <label data-i18n="playAs">Play as</label>
+                    <div class="ai-color-select">
+                        <button class="color-btn active" data-color="w">
+                            <span>♔</span>
+                            <span data-i18n="white">White</span>
+                        </button>
+                        <button class="color-btn" data-color="b">
+                            <span>♚</span>
+                            <span data-i18n="black">Black</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="ai-option">
+                    <label data-i18n="difficulty">Difficulty</label>
+                    <div class="ai-difficulty-select">
+                        <button class="difficulty-btn" data-difficulty="beginner" data-i18n="beginner">Beginner</button>
+                        <button class="difficulty-btn" data-difficulty="easy" data-i18n="easy">Easy</button>
+                        <button class="difficulty-btn active" data-difficulty="medium" data-i18n="medium">Medium</button>
+                        <button class="difficulty-btn" data-difficulty="hard" data-i18n="hard">Hard</button>
+                        <button class="difficulty-btn" data-difficulty="expert" data-i18n="expert">Expert</button>
+                    </div>
+                </div>
+                
+                <div class="ai-dialog-buttons">
+                    <button class="ai-btn ai-btn-cancel" id="ai-cancel" data-i18n="cancel">Cancel</button>
+                    <button class="ai-btn ai-btn-start" id="ai-start" data-i18n="startGame">Start Game</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Promotion Dialog -->
+        <div class="promotion-dialog" id="promotion-dialog">
+            <div class="promotion-content">
+                <h3 data-i18n="choosePromotion">Choose Promotion</h3>
+                <div class="promotion-pieces">
+                    <button class="promotion-piece" data-piece="q">♕</button>
+                    <button class="promotion-piece" data-piece="r">♖</button>
+                    <button class="promotion-piece" data-piece="b">♗</button>
+                    <button class="promotion-piece" data-piece="n">♘</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Game Over Dialog -->
+        <div class="game-over-dialog" id="game-over-dialog">
+            <div class="game-over-content">
+                <h2 class="game-over-title" id="game-over-title">Checkmate!</h2>
+                <p class="game-over-message" id="game-over-message">White wins</p>
+                <button class="play-again-btn" id="btn-play-again" data-i18n="playAgain">Play Again</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Loading Screen -->
+    <div class="loading-screen" id="loading-screen">
+        <div class="loading-content">
+            <div class="loading-piece">♔</div>
+            <div class="loading-text" data-i18n="loading">Loading...</div>
+            <div class="loading-bar">
+                <div class="loading-progress" id="loading-progress"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Three.js and Dependencies -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+        }
+    }
+    </script>
+    <!-- Language System (must load before main.js) -->
+    <script src="lang.js"></script>
+    <!-- AI Engine -->
+    <script src="ai.js"></script>
+    <script type="module" src="main.js"></script>
+</body>
+</html>
