@@ -10,11 +10,14 @@
 class StockfishAI {
     constructor() {
         this.engine = null;
+        this.worker = null; // Alias for evaluation requests
         this.isReady = false;
         this.isThinking = false;
+        this.isEvaluating = false; // Flag for evaluation-only requests
         this.onBestMove = null;
         this.onReady = null;
         this.onError = null;
+        this.onEvaluation = null; // Callback for position evaluation
         
         // AI Settings
         this.settings = {
@@ -25,14 +28,24 @@ class StockfishAI {
             moveTime: 1000     // Time to think in ms
         };
         
-        // Difficulty presets
+        // Difficulty presets - More beginner-friendly options added
         this.difficultyPresets = {
-            beginner: { skillLevel: 1, depth: 5, moveTime: 500 },
-            easy: { skillLevel: 5, depth: 8, moveTime: 800 },
-            medium: { skillLevel: 10, depth: 12, moveTime: 1000 },
-            hard: { skillLevel: 15, depth: 15, moveTime: 1500 },
-            expert: { skillLevel: 20, depth: 20, moveTime: 2000 }
+            // New ultra-easy difficulties for absolute beginners
+            random: { skillLevel: 0, depth: 1, moveTime: 200, randomFactor: 1.0 },      // Completely random moves
+            newcomer: { skillLevel: 0, depth: 2, moveTime: 300, randomFactor: 0.7 },   // Almost random, slight logic
+            starter: { skillLevel: 1, depth: 3, moveTime: 400, randomFactor: 0.4 },    // Very weak AI
+            casual: { skillLevel: 2, depth: 4, moveTime: 500, randomFactor: 0.2 },     // Casual player level
+            // Original difficulties
+            beginner: { skillLevel: 3, depth: 5, moveTime: 500, randomFactor: 0 },
+            easy: { skillLevel: 5, depth: 8, moveTime: 800, randomFactor: 0 },
+            medium: { skillLevel: 10, depth: 12, moveTime: 1000, randomFactor: 0 },
+            hard: { skillLevel: 15, depth: 15, moveTime: 1500, randomFactor: 0 },
+            expert: { skillLevel: 20, depth: 20, moveTime: 2000, randomFactor: 0 },
+            master: { skillLevel: 20, depth: 25, moveTime: 3000, randomFactor: 0 }     // New hardest difficulty
         };
+        
+        // Random factor for very easy difficulties
+        this.randomFactor = 0;
     }
     
     /**
@@ -44,6 +57,7 @@ class StockfishAI {
             try {
                 // Create Web Worker for Stockfish
                 this.engine = new Worker('stockfish.js');
+                this.worker = this.engine; // Alias for external access
                 
                 this.engine.onmessage = (event) => {
                     this._handleMessage(event.data);
@@ -90,16 +104,67 @@ class StockfishAI {
             if (this.onReady) this.onReady();
         }
         else if (message.startsWith('bestmove')) {
-            this.isThinking = false;
-            const parts = message.split(' ');
-            const bestMove = parts[1];
+            console.log('Received bestmove:', message, {
+                isEvaluating: this.isEvaluating,
+                isThinking: this.isThinking
+            });
             
-            if (bestMove && bestMove !== '(none)' && this.onBestMove) {
-                const move = this._parseUCIMove(bestMove);
-                this.onBestMove(move);
+            // If this was an evaluation-only request, ignore the bestmove
+            if (this.isEvaluating) {
+                console.log('Ignoring bestmove - was evaluation request');
+                this.isEvaluating = false;
+                return;
+            }
+            
+            // Only process bestmove if AI was actively thinking for a move
+            if (this.isThinking) {
+                this.isThinking = false;
+                const parts = message.split(' ');
+                const bestMove = parts[1];
+                
+                console.log('Processing AI move:', bestMove);
+                
+                if (bestMove && bestMove !== '(none)' && this.onBestMove) {
+                    const move = this._parseUCIMove(bestMove);
+                    this.onBestMove(move);
+                }
+            } else {
+                console.log('Ignoring bestmove - isThinking was false');
             }
         }
-        // Can also handle 'info' messages for search progress if needed
+        else if (message.startsWith('info') && message.includes('score')) {
+            // Parse evaluation from info string
+            this._parseEvaluation(message);
+        }
+    }
+    
+    /**
+     * Parse evaluation from Stockfish info message
+     */
+    _parseEvaluation(message) {
+        try {
+            let evaluation;
+            
+            // Check for mate score
+            const mateMatch = message.match(/score mate (-?\d+)/);
+            if (mateMatch) {
+                const mateIn = parseInt(mateMatch[1]);
+                evaluation = mateIn > 0 ? `M${mateIn}` : `M${mateIn}`;
+            } else {
+                // Centipawn score
+                const cpMatch = message.match(/score cp (-?\d+)/);
+                if (cpMatch) {
+                    const cp = parseInt(cpMatch[1]) / 100; // Convert to pawns
+                    evaluation = cp;
+                }
+            }
+            
+            if (evaluation !== undefined && this.onEvaluation) {
+                this.onEvaluation(evaluation);
+            }
+        } catch (e) {
+            // Ignore parse errors
+        }
     }
     
     /**
@@ -121,7 +186,7 @@ class StockfishAI {
     
     /**
      * Set difficulty level
-     * @param {string} difficulty - 'beginner', 'easy', 'medium', 'hard', 'expert'
+     * @param {string} difficulty - 'random', 'newcomer', 'starter', 'casual', 'beginner', 'easy', 'medium', 'hard', 'expert', 'master'
      */
     setDifficulty(difficulty) {
         const preset = this.difficultyPresets[difficulty];
@@ -129,6 +194,7 @@ class StockfishAI {
             this.settings.skillLevel = preset.skillLevel;
             this.settings.depth = preset.depth;
             this.settings.moveTime = preset.moveTime;
+            this.randomFactor = preset.randomFactor || 0;
             
             if (this.isReady) {
                 this._applySettings();
@@ -176,9 +242,19 @@ class StockfishAI {
      * @param {Array} moves - Array of UCI move strings
      */
     requestMoveFromHistory(moves = []) {
-        if (!this.isReady || this.isThinking) return;
+        console.log('requestMoveFromHistory called:', {
+            isReady: this.isReady,
+            isThinking: this.isThinking,
+            movesCount: moves.length
+        });
         
+        if (!this.isReady) return;
+        if (this.isThinking) return;
+        
+        // Cancel any pending evaluation
+        this.isEvaluating = false;
         this.isThinking = true;
+        console.log('isThinking set to true for AI move');
         
         // Set position from start with moves
         if (moves.length > 0) {
@@ -189,6 +265,24 @@ class StockfishAI {
         
         // Start search
         this._send(`go depth ${this.settings.depth} movetime ${this.settings.moveTime}`);
+    }
+    
+    /**
+     * Request position evaluation only (not for making a move)
+     * The bestmove from this request will be ignored
+     * @param {string} fen - FEN string of current position
+     */
+    requestEvaluation(fen) {
+        // Don't request if not ready, already thinking, or already evaluating
+        if (!this.isReady) return;
+        if (this.isThinking) return;
+        if (this.isEvaluating) return;
+        
+        this.isEvaluating = true;
+        
+        // Set position and request shallow search for evaluation
+        this._send(`position fen ${fen}`);
+        this._send('go depth 12');
     }
     
     /**
@@ -247,6 +341,10 @@ class StockfishAI {
      * Reset engine for new game
      */
     newGame() {
+        // Reset flags
+        this.isThinking = false;
+        this.isEvaluating = false;
+        
         this._send('ucinewgame');
         this._send('isready');
     }

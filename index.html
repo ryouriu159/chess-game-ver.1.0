@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Grandmaster's Arena - 3D Chess</title>
+    <title>3D Chess - Grandmaster's Arena</title>
     <link rel="stylesheet" href="style.css">
     <!-- Google Fonts - Distinctive typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -32,6 +32,9 @@
                 <span class="player-name" data-i18n="white">White</span>
                 <span class="player-status" id="white-status" data-i18n="yourTurn">Your Turn</span>
             </div>
+            <div class="chess-clock" id="white-clock">
+                <span class="clock-time">10:00</span>
+            </div>
             <div class="captured-pieces" id="white-captured"></div>
         </div>
         
@@ -40,6 +43,9 @@
             <div class="player-info">
                 <span class="player-name" data-i18n="black">Black</span>
                 <span class="player-status" id="black-status" data-i18n="waiting">Waiting</span>
+            </div>
+            <div class="chess-clock" id="black-clock">
+                <span class="clock-time">10:00</span>
             </div>
             <div class="captured-pieces" id="black-captured"></div>
         </div>
@@ -56,19 +62,49 @@
         </div>
         
         <!-- Move History Panel -->
-        <div class="move-history-panel">
+        <div class="move-history-panel" id="move-history-panel">
             <h3 class="panel-title" data-i18n="moveHistory">Move History</h3>
             <div class="move-list" id="move-list"></div>
         </div>
         
-        <!-- Control Buttons -->
+        <!-- 2D Minimap -->
+        <div class="minimap-panel" id="minimap-panel">
+            <h3 class="panel-title" data-i18n="minimap">Minimap</h3>
+            <div id="chessboard-2d" class="chessboard-2d"></div>
+            <div class="minimap-turn-indicator">
+                <span class="turn-dot" id="turn-dot"></span>
+                <span class="turn-text" id="turn-text" data-i18n="whiteToMove">White to move</span>
+            </div>
+        </div>
+        
+        <!-- Toast Notifications Container -->
+        <div class="toast-container" id="toast-container"></div>
+        
+        <!-- Evaluation Bar -->
+        <div class="eval-bar-container" id="eval-bar-container">
+            <span class="eval-label" data-i18n="evaluation">EVAL</span>
+            <div class="eval-bar-wrapper">
+                <div class="eval-bar-track">
+                    <div class="eval-bar-white" id="eval-bar-white" style="height: 50%;"></div>
+                    <div class="eval-bar-black"></div>
+                </div>
+                <div class="eval-bar-center"></div>
+            </div>
+            <span class="eval-value" id="eval-value">0.00</span>
+        </div>
+        
+        <!-- Control Buttons (Simplified) -->
         <div class="control-panel">
             <button class="control-btn" id="btn-lang" title="Language">
                 <span class="btn-icon" id="lang-icon">🇺🇸</span>
                 <span class="btn-text" id="lang-text">EN</span>
             </button>
+            <button class="control-btn" id="btn-settings" title="Settings">
+                <span class="btn-icon">⚙️</span>
+                <span class="btn-text" data-i18n="settings">Settings</span>
+            </button>
             <button class="control-btn" id="btn-ai" title="AI Mode">
-                <span class="btn-icon" id="ai-icon"></span>
+                <span class="btn-icon" id="ai-icon"> </span>
                 <span class="btn-text" data-i18n="vsAI">vs AI</span>
             </button>
             <button class="control-btn" id="btn-new-game" title="New Game">
@@ -83,10 +119,180 @@
                 <span class="btn-icon">⇅</span>
                 <span class="btn-text" data-i18n="flip">Flip</span>
             </button>
-            <button class="control-btn" id="btn-sound" title="Toggle Sound">
-                <span class="btn-icon" id="sound-icon">🔊</span>
-                <span class="btn-text" data-i18n="sound">Sound</span>
-            </button>
+        </div>
+        
+        <!-- Replay Controls -->
+        <div class="replay-controls" id="replay-controls">
+            <button class="replay-btn" id="replay-start" title="Go to start">⏮</button>
+            <button class="replay-btn" id="replay-prev" title="Previous move">◀</button>
+            <span class="replay-position" id="replay-position">0/0</span>
+            <button class="replay-btn" id="replay-next" title="Next move">▶</button>
+            <button class="replay-btn" id="replay-end" title="Go to end">⏭</button>
+            <button class="replay-btn replay-exit" id="replay-exit" title="Exit replay" data-i18n="exitReplay">Exit</button>
+        </div>
+        
+        <!-- Settings Dialog -->
+        <div class="settings-dialog" id="settings-dialog">
+            <div class="settings-dialog-content">
+                <h3 data-i18n="settings">Settings</h3>
+                
+                <!-- Board Theme -->
+                <div class="settings-section">
+                    <div class="settings-section-title" data-i18n="boardTheme">Board Theme</div>
+                    <div class="theme-grid scrollable" id="theme-grid">
+                        <!-- Themes generated dynamically -->
+                    </div>
+                </div>
+                
+                <!-- Background Theme -->
+                <div class="settings-section">
+                    <div class="settings-section-title" data-i18n="backgroundTheme">Background</div>
+                    <div class="bg-theme-grid scrollable" id="bg-theme-grid">
+                        <!-- Backgrounds generated dynamically -->
+                    </div>
+                </div>
+                
+                <!-- Piece Material -->
+                <div class="settings-section">
+                    <div class="settings-section-title" data-i18n="pieceMaterial">Piece Material</div>
+                    <div class="material-grid scrollable" id="material-grid">
+                        <!-- Materials generated dynamically -->
+                    </div>
+                </div>
+                
+                <!-- Graphics Settings -->
+                <div class="settings-section">
+                    <div class="settings-section-title" data-i18n="graphics">Graphics</div>
+                    <div class="settings-row">
+                        <span class="settings-row-label" data-i18n="bloomIntensity">Bloom Intensity</span>
+                        <div class="settings-slider-container">
+                            <input type="range" class="settings-slider" id="bloom-slider" min="0" max="200" value="100">
+                            <span class="slider-value" id="bloom-value">100%</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Effects Settings (New) -->
+                <div class="settings-section">
+                    <div class="settings-section-title" data-i18n="effects">Effects</div>
+                    <div class="settings-row">
+                        <span class="settings-row-label" data-i18n="particleEffects">Particle Effects</span>
+                        <div class="toggle-switch active" id="particle-toggle"></div>
+                    </div>
+                    <div class="settings-row">
+                        <span class="settings-row-label" data-i18n="particleAmount">Particle Amount</span>
+                        <div class="settings-slider-container">
+                            <input type="range" class="settings-slider" id="particle-slider" min="0" max="200" value="100">
+                            <span class="slider-value" id="particle-value">100%</span>
+                        </div>
+                    </div>
+                    <div class="settings-row">
+                        <span class="settings-row-label" data-i18n="captureEffects">Capture Effects</span>
+                        <div class="toggle-switch active" id="capture-effect-toggle"></div>
+                    </div>
+                    <div class="settings-row">
+                        <span class="settings-row-label" data-i18n="moveAnimation">Move Animation Speed</span>
+                        <div class="settings-slider-container">
+                            <input type="range" class="settings-slider" id="animation-speed-slider" min="50" max="200" value="100">
+                            <span class="slider-value" id="animation-speed-value">100%</span>
+                        </div>
+                    </div>
+                    <div class="settings-row">
+                        <span class="settings-row-label" data-i18n="highlightGlow">Highlight Glow</span>
+                        <div class="toggle-switch active" id="highlight-glow-toggle"></div>
+                    </div>
+                </div>
+                
+                <!-- Camera Settings -->
+                <div class="settings-section">
+                    <div class="settings-section-title" data-i18n="camera">Camera</div>
+                    <div class="settings-row">
+                        <span class="settings-row-label" data-i18n="rotationSpeed">Rotation Speed</span>
+                        <div class="settings-slider-container">
+                            <input type="range" class="settings-slider" id="rotation-slider" min="10" max="200" value="100">
+                            <span class="slider-value" id="rotation-value">100%</span>
+                        </div>
+                    </div>
+                    <div class="settings-row">
+                        <span class="settings-row-label" data-i18n="zoomSpeed">Zoom Speed</span>
+                        <div class="settings-slider-container">
+                            <input type="range" class="settings-slider" id="zoom-slider" min="10" max="200" value="100">
+                            <span class="slider-value" id="zoom-value">100%</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Audio Settings -->
+                <div class="settings-section">
+                    <div class="settings-section-title" data-i18n="audio">Audio</div>
+                    <div class="settings-row">
+                        <span class="settings-row-label" data-i18n="soundEnabled">Sound Effects</span>
+                        <div class="toggle-switch active" id="sound-toggle"></div>
+                    </div>
+                    <div class="settings-row">
+                        <span class="settings-row-label" data-i18n="volume">Volume</span>
+                        <div class="settings-slider-container">
+                            <input type="range" class="settings-slider" id="volume-slider" min="0" max="100" value="70">
+                            <span class="slider-value" id="volume-value">70%</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Game Options -->
+                <div class="settings-section">
+                    <div class="settings-section-title" data-i18n="gameOptions">Game Options</div>
+                    <div class="settings-buttons-row">
+                        <button class="settings-action-btn" id="btn-hint">
+                            <span class="btn-icon">💡</span>
+                            <span data-i18n="hint">Hint</span>
+                        </button>
+                        <button class="settings-action-btn" id="btn-ai-vs-ai">
+                            <span class="btn-icon">🎬</span>
+                            <span data-i18n="watchAI">AI vs AI</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- UI Settings -->
+                <div class="settings-section">
+                    <div class="settings-section-title" data-i18n="interface">Interface</div>
+                    <div class="settings-row">
+                        <span class="settings-row-label" data-i18n="showMinimap">Show Minimap</span>
+                        <div class="toggle-switch active" id="minimap-toggle"></div>
+                    </div>
+                    <div class="settings-row">
+                        <span class="settings-row-label" data-i18n="showEvalBar">Show Evaluation Bar</span>
+                        <div class="toggle-switch active" id="evalbar-toggle"></div>
+                    </div>
+                    <div class="settings-row">
+                        <span class="settings-row-label" data-i18n="showMoveHistory">Show Move History</span>
+                        <div class="toggle-switch active" id="movehistory-toggle"></div>
+                    </div>
+                </div>
+                
+                <!-- Game Tools -->
+                <div class="settings-section">
+                    <div class="settings-section-title" data-i18n="gameTools">Game Tools</div>
+                    <div class="settings-tools-grid">
+                        <button class="settings-tool-btn" id="settings-clock">
+                            <span class="tool-icon">⏱️</span>
+                            <span data-i18n="clockSettings">Clock</span>
+                        </button>
+                        <button class="settings-tool-btn" id="settings-export">
+                            <span class="tool-icon">📁</span>
+                            <span data-i18n="exportImport">Export</span>
+                        </button>
+                        <button class="settings-tool-btn" id="settings-stats">
+                            <span class="tool-icon">📊</span>
+                            <span data-i18n="stats">Stats</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="settings-dialog-buttons">
+                    <button class="settings-btn settings-btn-close" id="settings-close" data-i18n="close">Close</button>
+                </div>
+            </div>
         </div>
         
         <!-- AI Settings Dialog -->
@@ -111,11 +317,20 @@
                 <div class="ai-option">
                     <label data-i18n="difficulty">Difficulty</label>
                     <div class="ai-difficulty-select">
-                        <button class="difficulty-btn" data-difficulty="beginner" data-i18n="beginner">Beginner</button>
-                        <button class="difficulty-btn" data-difficulty="easy" data-i18n="easy">Easy</button>
-                        <button class="difficulty-btn active" data-difficulty="medium" data-i18n="medium">Medium</button>
-                        <button class="difficulty-btn" data-difficulty="hard" data-i18n="hard">Hard</button>
-                        <button class="difficulty-btn" data-difficulty="expert" data-i18n="expert">Expert</button>
+                        <div class="difficulty-row beginner-row">
+                            <button class="difficulty-btn difficulty-very-easy" data-difficulty="random" data-i18n="random">Random</button>
+                            <button class="difficulty-btn difficulty-very-easy" data-difficulty="newcomer" data-i18n="newcomer">Newcomer</button>
+                            <button class="difficulty-btn difficulty-very-easy" data-difficulty="starter" data-i18n="starter">Starter</button>
+                            <button class="difficulty-btn difficulty-very-easy" data-difficulty="casual" data-i18n="casual">Casual</button>
+                        </div>
+                        <div class="difficulty-row normal-row">
+                            <button class="difficulty-btn" data-difficulty="beginner" data-i18n="beginner">Beginner</button>
+                            <button class="difficulty-btn" data-difficulty="easy" data-i18n="easy">Easy</button>
+                            <button class="difficulty-btn active" data-difficulty="medium" data-i18n="medium">Medium</button>
+                            <button class="difficulty-btn" data-difficulty="hard" data-i18n="hard">Hard</button>
+                            <button class="difficulty-btn" data-difficulty="expert" data-i18n="expert">Expert</button>
+                            <button class="difficulty-btn difficulty-hard" data-difficulty="master" data-i18n="master">Master</button>
+                        </div>
                     </div>
                 </div>
                 
@@ -147,6 +362,127 @@
                 <button class="play-again-btn" id="btn-play-again" data-i18n="playAgain">Play Again</button>
             </div>
         </div>
+        
+        <!-- Clock Settings Dialog -->
+        <div class="dialog-overlay" id="clock-dialog">
+            <div class="dialog-content">
+                <h3 data-i18n="clockSettings">Clock Settings</h3>
+                <div class="clock-options">
+                    <button class="clock-preset-btn" data-time="0" data-i18n="noLimit">No Limit</button>
+                    <button class="clock-preset-btn" data-time="60" data-i18n="bullet1">Bullet 1 min</button>
+                    <button class="clock-preset-btn" data-time="180" data-i18n="blitz3">Blitz 3 min</button>
+                    <button class="clock-preset-btn" data-time="300" data-i18n="blitz5">Blitz 5 min</button>
+                    <button class="clock-preset-btn active" data-time="600" data-i18n="rapid10">Rapid 10 min</button>
+                    <button class="clock-preset-btn" data-time="900" data-i18n="rapid15">Rapid 15 min</button>
+                    <button class="clock-preset-btn" data-time="1800" data-i18n="classical30">Classical 30 min</button>
+                </div>
+                <div class="dialog-buttons">
+                    <button class="dialog-btn" id="clock-cancel" data-i18n="cancel">Cancel</button>
+                    <button class="dialog-btn dialog-btn-primary" id="clock-apply" data-i18n="apply">Apply</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Export/Import Dialog -->
+        <div class="dialog-overlay" id="export-dialog">
+            <div class="dialog-content dialog-wide">
+                <h3 data-i18n="exportImport">Export / Import</h3>
+                
+                <div class="export-section">
+                    <h4 data-i18n="exportGame">Export Game</h4>
+                    <div class="export-buttons">
+                        <button class="export-btn" id="export-pgn">
+                            <span class="export-icon">📄</span>
+                            <span>PGN</span>
+                        </button>
+                        <button class="export-btn" id="export-fen">
+                            <span class="export-icon">📋</span>
+                            <span>FEN</span>
+                        </button>
+                        <button class="export-btn" id="copy-pgn">
+                            <span class="export-icon">📎</span>
+                            <span data-i18n="copyPGN">Copy PGN</span>
+                        </button>
+                    </div>
+                    <textarea class="export-textarea" id="export-text" readonly placeholder="PGN/FEN will appear here..."></textarea>
+                </div>
+                
+                <div class="import-section">
+                    <h4 data-i18n="importGame">Import Game</h4>
+                    <textarea class="import-textarea" id="import-text" placeholder="Paste PGN or FEN here..."></textarea>
+                    <div class="import-buttons">
+                        <button class="import-btn" id="import-load" data-i18n="loadGame">Load Game</button>
+                    </div>
+                </div>
+                
+                <div class="dialog-buttons">
+                    <button class="dialog-btn" id="export-close" data-i18n="close">Close</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Statistics Dialog -->
+        <div class="dialog-overlay" id="stats-dialog">
+            <div class="dialog-content">
+                <h3 data-i18n="statistics">Statistics</h3>
+                
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-value" id="stat-games">0</span>
+                        <span class="stat-label" data-i18n="gamesPlayed">Games Played</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-value" id="stat-wins">0</span>
+                        <span class="stat-label" data-i18n="wins">Wins</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-value" id="stat-losses">0</span>
+                        <span class="stat-label" data-i18n="losses">Losses</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-value" id="stat-draws">0</span>
+                        <span class="stat-label" data-i18n="draws">Draws</span>
+                    </div>
+                    <div class="stat-card stat-wide">
+                        <span class="stat-value" id="stat-winrate">0%</span>
+                        <span class="stat-label" data-i18n="winRate">Win Rate</span>
+                    </div>
+                    <div class="stat-card stat-wide">
+                        <span class="stat-value" id="stat-avg-moves">0</span>
+                        <span class="stat-label" data-i18n="avgMoves">Avg. Moves per Game</span>
+                    </div>
+                </div>
+                
+                <div class="stats-history">
+                    <h4 data-i18n="recentGames">Recent Games</h4>
+                    <div class="history-list" id="history-list">
+                        <p class="no-history" data-i18n="noGamesYet">No games played yet</p>
+                    </div>
+                </div>
+                
+                <div class="dialog-buttons">
+                    <button class="dialog-btn dialog-btn-danger" id="stats-reset" data-i18n="resetStats">Reset Stats</button>
+                    <button class="dialog-btn" id="stats-close" data-i18n="close">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Game End Modal -->
+    <div class="game-end-modal" id="game-end-modal">
+        <div class="game-end-content">
+            <div class="game-end-icon" id="game-end-icon">♔</div>
+            <h2 class="game-end-title" id="game-end-title">Game Over</h2>
+            <p class="game-end-message" id="game-end-message">White wins by checkmate!</p>
+            <div class="game-end-buttons">
+                <button class="game-end-btn game-end-btn-primary" id="game-end-new">
+                    <span data-i18n="newGame">New Game</span>
+                </button>
+                <button class="game-end-btn game-end-btn-secondary" id="game-end-review">
+                    <span data-i18n="reviewGame">Review</span>
+                </button>
+            </div>
+        </div>
     </div>
     
     <!-- Loading Screen -->
@@ -170,9 +506,9 @@
     }
     </script>
     <!-- Language System (must load before main.js) -->
-    <script src="lang.js"></script>
+    <script src="lang.js?v=debug1"></script>
     <!-- AI Engine -->
-    <script src="ai.js"></script>
-    <script type="module" src="main.js"></script>
+    <script src="ai.js?v=debug1"></script>
+    <script type="module" src="main.js?v=debug1"></script>
 </body>
 </html>
